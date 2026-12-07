@@ -813,7 +813,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const deals = $json.results ?? [];\n\nreturn {\n  json: {\n    deal_count: deals.length,\n    inputs: deals.map(deal => ({\n      id: deal.id\n    }))\n  }\n};"
+        "jsCode": "if (!Array.isArray($json.results) || $json.paging?.next) {\n  throw new Error('Deal association lookup incomplete; automatic handoff stopped');\n}\nconst deals = $json.results;\nif (deals.some(deal => !deal.id)) {\n  throw new Error('Deal association missing ID; automatic handoff stopped');\n}\nconst ids = [...new Set(deals.map(deal => String(deal.id)))];\nif (ids.length > 100) {\n  throw new Error('Deal lookup exceeds batch boundary; automatic handoff stopped');\n}\nreturn { json: { deal_count: ids.length, inputs: ids.map(id => ({ id })), results: [] } };"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -852,7 +852,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const deals = $json.results ?? [];\n\nconst activeDeals = deals.filter(deal => {\n  return deal.properties?.hs_is_closed === \"false\";\n});\n\nreturn {\n  json: {\n    active_deal_exists: activeDeals.length > 0,\n    active_deal_count: activeDeals.length,\n    active_deal_ids: activeDeals.map(deal => deal.id),\n    active_deal_names: activeDeals.map(\n      deal => deal.properties?.dealname ?? null\n    )\n  }\n};"
+        "jsCode": "const requested = $('Prepare Deal Status Lookup').item.json.inputs.map(item => String(item.id));\nconst deals = $json.results;\nif (!Array.isArray(deals) || ($json.numErrors ?? 0) > 0 || ($json.errors?.length ?? 0) > 0 || ($json.status && $json.status !== 'COMPLETE')) {\n  throw new Error('Deal status response incomplete; automatic handoff stopped');\n}\nconst returned = new Set(deals.map(deal => String(deal.id)));\nif (deals.length !== requested.length || requested.some(id => !returned.has(id)) || deals.some(deal => !['true','false',true,false].includes(deal.properties?.hs_is_closed))) {\n  throw new Error('Unknown or missing deal status; automatic handoff stopped');\n}\nconst activeDeals = deals.filter(deal => deal.properties.hs_is_closed === 'false' || deal.properties.hs_is_closed === false);\nreturn { json: { active_deal_exists: activeDeals.length > 0, active_deal_count: activeDeals.length, active_deal_ids: activeDeals.map(deal => deal.id), active_deal_names: activeDeals.map(deal => deal.properties?.dealname ?? null) } };"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -1270,6 +1270,40 @@
           "name": "Postgres account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5b36c19c-a8fa-44e1-b155-8022de7927be",
+              "leftValue": "={{ $json.deal_count > 0 }}",
+              "rightValue": "={{true}}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4920,
+        -480
+      ],
+      "id": "842f2f03-615e-4e78-9d65-ae9444ad59c1",
+      "name": "Deals To Inspect?"
     }
   ],
   "pinData": {},
@@ -1632,7 +1666,7 @@
       "main": [
         [
           {
-            "node": "Load Deal Statuses",
+            "node": "Deals To Inspect?",
             "type": "main",
             "index": 0
           }
@@ -1785,6 +1819,24 @@
     "Complete Non-Handoff Attempt": {
       "main": [
         []
+      ]
+    },
+    "Deals To Inspect?": {
+      "main": [
+        [
+          {
+            "node": "Load Deal Statuses",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Evaluate Active Deal Blocker",
+            "type": "main",
+            "index": 0
+          }
+        ]
       ]
     }
   },
