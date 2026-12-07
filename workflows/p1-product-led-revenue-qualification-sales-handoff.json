@@ -558,7 +558,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const data = $json;\n\nconst signalState = $('Persist Rolling Intent State').item.json;\n\nconst icpFit = data.icp_fit;\nconst dataReadiness = data.data_readiness;\nconst intentState = signalState.product_intent_state;\nconst intentScore = Number(signalState.product_intent_score ?? 0);\nconst commercialIntent = signalState.commercial_intent_detected === true;\n\nlet qualificationState = 'monitoring';\nlet qualificationReason = [];\n\n// Hard readiness blocker\nif (dataReadiness !== 'ready') {\n  qualificationState = 'handoff_blocked';\n  qualificationReason.push(`Data readiness is ${dataReadiness}`);\n}\n\n// Commercial disqualification\nelse if (icpFit === 'disqualified') {\n  qualificationState = 'not_qualified';\n  qualificationReason.push('Account failed ICP requirements');\n}\n\n// Strong signal + acceptable fit\nelse if (\n  (icpFit === 'strong_fit' || icpFit === 'moderate_fit') &&\n  (intentState === 'high_intent' || commercialIntent)\n) {\n  qualificationState = 'sales_ready';\n  qualificationReason.push(\n    `${icpFit} with ${intentState} product intent`\n  );\n}\n\n// Promising but not yet sales-ready\nelse if (\n  (icpFit === 'strong_fit' || icpFit === 'moderate_fit') &&\n  intentState === 'medium_intent'\n) {\n  qualificationState = 'pql_candidate';\n  qualificationReason.push(\n    `${icpFit} with medium product intent`\n  );\n}\n\n// Weak fit requires review if intent is strong\nelse if (\n  icpFit === 'weak_fit' &&\n  (intentState === 'high_intent' || commercialIntent)\n) {\n  qualificationState = 'needs_review';\n  qualificationReason.push(\n    `Strong product intent but weak ICP fit`\n  );\n}\n\nelse {\n  qualificationState = 'monitoring';\n  qualificationReason.push(\n    `Current fit and intent combination does not meet qualification threshold`\n  );\n}\n\nreturn {\n  json: {\n    ...data,\n    product_intent_score: intentScore,\n    product_intent_state: intentState,\n    commercial_intent_detected: commercialIntent,\n    qualification_state: qualificationState,\n    qualification_reason: qualificationReason.join('; ')\n  }\n};"
+        "jsCode": "const data = $json;\n\nconst signalState = $('Persist Rolling Intent State').item.json;\n\nconst icpFit = data.icp_fit;\nconst dataReadiness = data.data_readiness;\nconst intentState = signalState.product_intent_state;\nconst intentScore = Number(signalState.product_intent_score ?? 0);\nconst commercialIntent = signalState.commercial_intent_detected === true;\n\nlet qualificationState = 'monitoring';\nlet qualificationReason = [];\n\n// Hard readiness blocker\nif (dataReadiness !== 'ready') {\n  qualificationState = 'handoff_blocked';\n  qualificationReason.push(`Data readiness is ${dataReadiness}`);\n}\n\n// Commercial disqualification\nelse if (icpFit === 'disqualified') {\n  qualificationState = 'not_qualified';\n  qualificationReason.push('Account failed ICP requirements');\n}\n\n// Strong signal + acceptable fit\nelse if (\n  icpFit === 'strong_fit' &&\n  (intentState === 'high_intent' || commercialIntent)\n) {\n  qualificationState = 'sales_ready';\n  qualificationReason.push(\n    `${icpFit} with ${intentState} product intent`\n  );\n}\n\nelse if (icpFit === 'moderate_fit' && (intentState === 'high_intent' || commercialIntent)) {\n  qualificationState = 'needs_review';\n  qualificationReason.push('Moderate fit with high or commercial intent requires review');\n}\n\n// Promising but not yet sales-ready\nelse if (\n  (icpFit === 'strong_fit' || icpFit === 'moderate_fit') &&\n  intentState === 'medium_intent'\n) {\n  qualificationState = 'pql_candidate';\n  qualificationReason.push(\n    `${icpFit} with medium product intent`\n  );\n}\n\n// Weak fit is not qualified\nelse if (\n  icpFit === 'weak_fit'\n) {\n  qualificationState = 'not_qualified';\n  qualificationReason.push(\n    `Weak ICP fit`\n  );\n}\n\nelse {\n  qualificationState = 'monitoring';\n  qualificationReason.push(\n    `Current fit and intent combination does not meet qualification threshold`\n  );\n}\n\nreturn {\n  json: {\n    ...data,\n    product_intent_score: intentScore,\n    product_intent_state: intentState,\n    commercial_intent_detected: commercialIntent,\n    qualification_state: qualificationState,\n    qualification_reason: qualificationReason.join('; ')\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -597,7 +597,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const qualification = $('Calculate Qualification Decision').item.json;\n\nconst country = qualification.country;\nconst employees = Number(qualification.number_of_employees ?? 0);\nconst qualificationState = qualification.qualification_state;\n\nlet routingTarget = 'manual_review';\nlet routingReason = [];\n\nconst northAmerica = [\n  'United States',\n  'Canada'\n];\n\nconst emea = [\n  'Germany',\n  'United Kingdom',\n  'France',\n  'Netherlands'\n];\n\nif (qualificationState !== 'sales_ready') {\n  routingTarget = 'manual_review';\n  routingReason.push(`Qualification state is ${qualificationState}`);\n}\n\nelse if (employees >= 1000) {\n  routingTarget = 'enterprise_review';\n  routingReason.push(`Enterprise account with ${employees} employees`);\n}\n\nelse if (northAmerica.includes(country) && employees < 100) {\n  routingTarget = 'na_smb';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (northAmerica.includes(country) && employees >= 100) {\n  routingTarget = 'na_mid_market';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (emea.includes(country) && employees < 100) {\n  routingTarget = 'emea_smb';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (emea.includes(country) && employees >= 100) {\n  routingTarget = 'emea_mid_market';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse {\n  routingTarget = 'manual_review';\n  routingReason.push(`No deterministic routing rule for ${country || 'unknown geography'}`);\n}\n\nreturn {\n  json: {\n    ...qualification,\n    routing_target: routingTarget,\n    routing_reason: routingReason.join('; ')\n  }\n};"
+        "jsCode": "const qualification = $('Calculate Qualification Decision').item.json;\n\nconst country = qualification.country;\nconst employees = Number(qualification.number_of_employees ?? 0);\nconst qualificationState = qualification.qualification_state;\n\nlet routingTarget = 'manual_review';\nlet routingReason = [];\n\nconst northAmerica = [\n  'United States',\n  'Canada'\n];\n\nconst emea = [\n  'Germany',\n  'United Kingdom',\n  'France',\n  'Netherlands'\n];\n\nif (qualificationState !== 'sales_ready') {\n  routingTarget = 'manual_review';\n  routingReason.push(`Qualification state is ${qualificationState}`);\n}\n\nelse if (employees >= 1000) {\n  routingTarget = 'enterprise_review';\n  routingReason.push(`Enterprise account with ${employees} employees`);\n}\n\nelse if (northAmerica.includes(country) && employees >= 20 && employees < 200) {\n  routingTarget = 'na_smb';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (northAmerica.includes(country) && employees >= 200 && employees < 1000) {\n  routingTarget = 'na_mid_market';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (emea.includes(country) && employees >= 20 && employees < 200) {\n  routingTarget = 'emea_smb';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse if (emea.includes(country) && employees >= 200 && employees < 1000) {\n  routingTarget = 'emea_mid_market';\n  routingReason.push(`${country}, ${employees} employees`);\n}\n\nelse {\n  routingTarget = 'manual_review';\n  routingReason.push(`No deterministic routing rule for ${country || 'unknown geography'}`);\n}\n\nreturn {\n  json: {\n    ...qualification,\n    routing_target: routingTarget,\n    routing_reason: routingReason.join('; ')\n  }\n};"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -664,7 +664,7 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"properties\": {\n    \"hs_task_subject\": \"Follow up with Northstar Labs - Product Qualified Account\",\n    \"hs_task_body\": \"Account reached Sales Ready status through product-led qualification. Routing target: EMEA Mid-Market. Product intent score: 85.\",\n    \"hs_task_status\": \"NOT_STARTED\",\n    \"hs_task_priority\": \"HIGH\",\n    \"hs_timestamp\": \"{{ DateTime.now().plus({ days: 1 }).toISO() }}\"\n  }\n}",
+        "jsonBody": "={{ { properties: { hs_task_subject: 'Follow up with ' + $('Calculate Routing Target').item.json.company_name + ' - Product Qualified Account', hs_task_body: 'Account reached Sales Ready status through product-led qualification. Routing target: ' + $('Calculate Routing Target').item.json.routing_target + '. Product intent score: ' + $('Calculate Routing Target').item.json.product_intent_score + '.', hs_task_status: 'NOT_STARTED', hs_task_priority: 'HIGH', hs_timestamp: DateTime.now().plus({ days: 1 }).toISO() } } }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -1213,6 +1213,63 @@
           "name": "Postgres account"
         }
       }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "967843b6-c1b8-4efb-8024-b81075b84a28",
+              "leftValue": "={{ $json.qualification_state === 'sales_ready' && $json.data_readiness === 'ready' && ['na_smb','na_mid_market','emea_smb','emea_mid_market'].includes($json.routing_target) && !!$json.hubspot_contact_id && !!$json.hubspot_company_id }}",
+              "rightValue": "={{true}}",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4560,
+        -480
+      ],
+      "id": "5f3f7818-51ea-4b6f-8ae4-fbf75fe33c30",
+      "name": "Eligible Automatic Handoff?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE public.processing_attempts\nSET\n    processing_status = 'completed',\n    qualification_state = $2,\n    handoff_status = $3,\n    completed_at = NOW()\nWHERE id = $1\nRETURNING\n    id,\n    event_id,\n    attempt_number,\n    processing_status,\n    qualification_state,\n    handoff_status,\n    completed_at;",
+        "options": {
+          "queryReplacement": "={{ [ $('Load Trusted Event Context').item.json.processing_attempt_id, $json.qualification_state, ['needs_review','handoff_blocked','sales_ready'].includes($json.qualification_state) ? 'review_required' : 'not_started' ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        4848,
+        -720
+      ],
+      "id": "4eb30f89-24c1-4a14-9df5-8e06-027648c81173",
+      "name": "Complete Non-Handoff Attempt",
+      "credentials": {
+        "postgres": {
+          "id": "8WCB3f8YsqEBdEhd",
+          "name": "Postgres account"
+        }
+      }
     }
   ],
   "pinData": {},
@@ -1480,7 +1537,7 @@
       "main": [
         [
           {
-            "node": "Load Company Deals",
+            "node": "Eligible Automatic Handoff?",
             "type": "main",
             "index": 0
           }
@@ -1705,6 +1762,29 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "Eligible Automatic Handoff?": {
+      "main": [
+        [
+          {
+            "node": "Load Company Deals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Complete Non-Handoff Attempt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Complete Non-Handoff Attempt": {
+      "main": [
+        []
       ]
     }
   },
