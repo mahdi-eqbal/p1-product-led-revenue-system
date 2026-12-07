@@ -106,7 +106,7 @@ Handoff Completion + Audit State
 
 ### Identity Resolution
 
-- resolves contacts using email and `product_user_id`;
+- resolves contacts using `product_user_id` (email is retained as context);
 - loads company context from HubSpot;
 - persists identity mappings for later events;
 - supports identity-cache hits and fallback lookup paths;
@@ -140,7 +140,7 @@ The intended behavior is that only an eligible record proceeds to task creation 
 - database constraints;
 - persistent processing attempts;
 - completed-handoff and duplicate-event guards (not a general exactly-once guarantee);
-- failure metadata and controlled recovery paths;
+- recorded failure metadata and controlled recovery scenarios; automatic recovery is not guaranteed;
 - operational audit state outside the CRM.
 
 ## Recorded Validation Scenarios (original implementation)
@@ -159,6 +159,8 @@ The intended behavior is that only an eligible record proceeds to task creation 
 | Retry after controlled failure | Completed without creating a duplicate handoff |
 
 These scenarios describe the recorded case-study runs, not an automated regression suite. The current export requires a configured test environment and fresh end-to-end verification after changes. See [review notes](docs/review-notes.md) for known limitations and the verification boundary.
+
+The current `main` branch includes review corrections not present in the original `v1.0.0` release; historical screenshots refer to the original implementation.
 
 ## Evidence Highlights
 
