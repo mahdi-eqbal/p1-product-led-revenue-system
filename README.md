@@ -1,8 +1,8 @@
-﻿# P1 â€” End-to-End Product-Led Revenue Qualification & Sales Handoff System
+# P1 — End-to-End Product-Led Revenue Qualification & Sales Handoff System
 
 An event-driven Revenue Systems implementation that converts product usage and signup signals into validated, identity-resolved, qualified, and auditable sales handoffs in HubSpot.
 
-[![Release](https://img.shields.io/github/v/release/mahdi-eqbal/=tag)](https://github.com/mahdi-eqbal/p1-product-led-revenue-system/releases/latest)
+[![Release](https://img.shields.io/github/v/release/mahdi-eqbal/p1-product-led-revenue-system)](https://github.com/mahdi-eqbal/p1-product-led-revenue-system/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Repository Quality Checks](https://github.com/mahdi-eqbal/p1-product-led-revenue-system/actions/workflows/repository-quality.yml/badge.svg)](https://github.com/mahdi-eqbal/p1-product-led-revenue-system/actions/workflows/repository-quality.yml)
 ![Case Study](https://img.shields.io/badge/type-independent_case_study-334155)
@@ -20,6 +20,7 @@ An event-driven Revenue Systems implementation that converts product usage and s
 - [Logical data model](architecture/logical-data-model.md)
 - [Source-of-truth matrix](architecture/source-of-truth-matrix.md)
 - [Architecture decisions](adrs/)
+- [Project brief](docs/project-brief.md)
 - [Implementation documentation](docs/)
 - [Importable n8n workflow](workflows/p1-product-led-revenue-qualification-sales-handoff.json)
 - [Sample product events](sample-events/)
@@ -36,7 +37,7 @@ Product-led B2B SaaS teams generate valuable signup and usage signals, but those
 - sales activity created for accounts with an active deal;
 - missing company and routing context;
 - limited visibility into failures and retries;
-- no durable audit trail explaining why sales wasâ€”or was notâ€”asked to act.
+- no durable audit trail explaining why sales was—or was not—asked to act.
 
 This system introduces a controlled orchestration and decision layer between product events and HubSpot sales execution.
 
@@ -65,21 +66,21 @@ The implementation turns a raw product event into one of several explicit outcom
 
 ```text
 Product Event
-    â†“
+    ↓
 Authentication & Validation
-    â†“
+    ↓
 Durable Event Persistence & Duplicate Detection
-    â†“
+    ↓
 Identity Resolution & Company Context
-    â†“
+    ↓
 Rolling Product Intent + ICP Fit + Data Readiness
-    â†“
+    ↓
 Qualification Decision
-    â†“
+    ↓
 Existing Handoff Guard + Active Deal Guard
-    â†“
+    ↓
 Routing + Sales Task + CRM Associations
-    â†“
+    ↓
 Handoff Completion + Audit State
 ```
 
@@ -130,7 +131,7 @@ Before creating sales activity, the system checks:
 - whether routing context is complete;
 - whether the contact and company associations are valid.
 
-Only an eligible record proceeds to task creation and final handoff state.
+The intended behavior is that only an eligible record proceeds to task creation and final handoff state. The public export includes a qualification/routing gate; cross-system partial writes still require independent reconciliation.
 
 ### Reliability and Auditability
 
@@ -138,11 +139,11 @@ Only an eligible record proceeds to task creation and final handoff state.
 - explicit duplicate-event handling;
 - database constraints;
 - persistent processing attempts;
-- retry-safe handoff behavior;
+- completed-handoff and duplicate-event guards (not a general exactly-once guarantee);
 - failure metadata and controlled recovery paths;
 - operational audit state outside the CRM.
 
-## Validated Scenarios
+## Recorded Validation Scenarios (original implementation)
 
 | Scenario | Expected system behavior |
 |---|---|
@@ -156,6 +157,8 @@ Only an eligible record proceeds to task creation and final handoff state.
 | Identity-cache hit | Contact resolved without unnecessary fallback lookup |
 | Unresolved identity | Sent to review rather than matched unsafely |
 | Retry after controlled failure | Completed without creating a duplicate handoff |
+
+These scenarios describe the recorded case-study runs, not an automated regression suite. The current export requires a configured test environment and fresh end-to-end verification after changes. See [review notes](docs/review-notes.md) for known limitations and the verification boundary.
 
 ## Evidence Highlights
 
@@ -173,25 +176,25 @@ Only an eligible record proceeds to task creation and final handoff state.
 
 Additional evidence is organized by system boundary:
 
-- [`evidence/n8n/`](evidence/n8n/) â€” workflow paths, decisions, guards, retries, and completion states;
-- [`evidence/crm/`](evidence/crm/) â€” HubSpot lifecycle and handoff records;
-- [`evidence/database/`](evidence/database/) â€” event, identity, qualification, and audit state;
-- [`evidence/api/`](evidence/api/) â€” authenticated requests and integration behavior.
+- [`evidence/n8n/`](evidence/n8n/) — workflow paths, decisions, guards, retries, and completion states;
+- [`evidence/crm/`](evidence/crm/) — HubSpot lifecycle and handoff records;
+- [`evidence/database/`](evidence/database/) — event, identity, qualification, and audit state;
+- [`evidence/api/`](evidence/api/) — authenticated requests and integration behavior.
 
 ## Repository Structure
 
 ```text
 p1-product-led-revenue-system/
-â”œâ”€â”€ adrs/          # Architecture decision records
-â”œâ”€â”€ architecture/  # Architecture, data flow, data model, and source-of-truth documentation
-â”œâ”€â”€ docs/          # Implementation and operational documentation
-â”œâ”€â”€ evidence/      # Executed workflow, CRM, database, and API evidence
-â”œâ”€â”€ sample-events/ # Synthetic product and signup payloads
-â”œâ”€â”€ scripts/       # Supporting implementation scripts
-â”œâ”€â”€ sql/           # PostgreSQL schema and queries
-â”œâ”€â”€ workflows/     # Redacted, importable n8n workflow export
-â”œâ”€â”€ .gitignore
-â””â”€â”€ README.md
+├── adrs/          # Architecture decision records
+├── architecture/  # Architecture, data flow, data model, and source-of-truth documentation
+├── docs/          # Implementation and operational documentation
+├── evidence/      # Executed workflow, CRM, database, and API evidence
+├── sample-events/ # Synthetic product and signup payloads
+├── scripts/       # Supporting implementation scripts
+├── sql/           # PostgreSQL schema and queries
+├── workflows/     # Redacted, importable n8n workflow export
+├── .gitignore
+└── README.md
 ```
 
 ## How to Review the Implementation
